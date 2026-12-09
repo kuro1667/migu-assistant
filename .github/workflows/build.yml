@@ -19,6 +19,9 @@ jobs:
   build:
     name: Windows ビルド
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
 
     steps:
       - name: リポジトリを取得
@@ -39,17 +42,21 @@ jobs:
       - name: 構文・データファイルを検証
         shell: python
         run: |
-          import json, py_compile
+          import json, py_compile, sys
+          sys.stdout.reconfigure(encoding='utf-8')
           py_compile.compile('radar.py', doraise=True)
           for f in ('id2ja.json', 'ja_terms.json', 'id2cn.json', 'id2area.json',
                     'rarities.json', 'codex.json', 'user_rarity.json', 'icons/index.json'):
-              json.load(open(f, encoding='utf-8'))
-          ja = json.load(open('id2ja.json', encoding='utf-8'))
-          cn = json.load(open('id2cn.json', encoding='utf-8'))
+              with open(f, encoding='utf-8') as fp:
+                  json.load(fp)
+          with open('id2ja.json', encoding='utf-8') as fp:
+              ja = json.load(fp)
+          with open('id2cn.json', encoding='utf-8') as fp:
+              cn = json.load(fp)
           missing = sorted(set(cn) - set(ja))
           if missing:
-              raise SystemExit(f'id2ja.json に未翻訳の ID があります: {missing}')
-          print(f'OK: 日本語名 {len(ja)} 件 / 中国語名 {len(cn)} 件')
+              raise SystemExit(f'Missing IDs in id2ja.json: {missing}')
+          print(f'OK: id2ja={len(ja)}, id2cn={len(cn)}')
 
       - name: PyInstaller でビルド
         run: pyinstaller --noconfirm --clean radar.spec

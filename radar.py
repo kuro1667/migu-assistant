@@ -29,12 +29,12 @@ NAME_OFF = 0x50
 ACTIVE_OFF = 0x46
 LIMIT = 0x7FFFFFFFFFFF
 if getattr(sys, 'frozen', False):
-    HERE = os.path.dirname(sys.executable)          # exe 同级：用户可改
-    RES = getattr(sys, '_MEIPASS', HERE)            # 打包资源
+    HERE = os.path.dirname(sys.executable)          # exe と同階層：ユーザー編集可能
+    RES = getattr(sys, '_MEIPASS', HERE)            # バンドル済みリソース
 else:
     HERE = RES = os.path.dirname(os.path.abspath(__file__))
 
-# windowed 模式下 stdout/stderr 为 None，print 会崩 → 重定向到日志
+# windowed モードでは stdout/stderr が None になるためログファイルへリダイレクト
 if sys.stdout is None or sys.stderr is None:
     try:
         _log = open(os.path.join(HERE, 'radar.log'), 'w', encoding='utf-8', buffering=1)
@@ -47,14 +47,14 @@ if sys.stdout is None or sys.stderr is None:
 
 
 def data_path(name):
-    """优先用 exe 同级目录的同名文件（可编辑），否则用打包内置"""
+    """exe 同階層のファイルを優先し（ユーザー編集可）、無ければ同梱リソースを使用"""
     p = os.path.join(HERE, name)
     if os.path.exists(p):
         return p
     p2 = os.path.join(RES, name)
     return p2 if os.path.exists(p2) else p
 
-# ---------- 中文名映射（生物 ID 是拼音，直接对照） ----------
+# ---------- 中国語名フォールバック辞書（元データ保持・検索互換用） ----------
 CN = {
     'aolongxia': '澳洲龙虾', 'aoxia': '螯虾', 'beilei': '贝类', 'fangxie': '方蟹',
     'haidan': '海胆', 'haihudie': '海蝴蝶', 'haixing': '海星', 'jijuxie': '寄居蟹',
@@ -84,16 +84,16 @@ CN = {
     'qingzhuyu': '青竹鱼',
 }
 
-# ---------- 稀有度：客户端无数据表，按官方 5 档人工分级 ----------
-# 官方档位：White 白 / Green 绿 / Purple 紫 / Gold 金 / Prismatic 炫彩
-# 可编辑同目录 rarities.json 覆盖：{"mifeng": "白", "yueliangyu": "金"}
+# ---------- レア度：公式 5 段階に基づく初期分類 ----------
+# 公式段階：White 白 / Green 緑 / Purple 紫 / Gold 金 / Prismatic 虹
+# 同ディレクトリの rarities.json / user_rarity.json で上書き可能
 RARITY = {}
 for k in ['smallshadow', 'mediumshadow', 'mifeng', 'hudie', 'qingting', 'huangchong',
           'woniu', 'beilei', 'luo', 'xia']:
     RARITY[k] = '白'
 for k in ['bigshadow', 'pangxie', 'jijuxie', 'haixing', 'pipixia', 'shufu', 'bihu',
           'xiaohudie', 'xiaofeie', 'feixingjiachong', 'bufeijiachong']:
-    RARITY[k] = '绿'
+    RARITY[k] = '緑'
 for k in ['jinqiangyu', 'cebianxing', 'fangchuixing', 'changshexing', 'tanglang',
           'dahudie', 'haidan', 'dafeie', 'longxia']:
     RARITY[k] = '紫'
@@ -101,9 +101,9 @@ for k in ['hugeshadow', 'yueliangyu', 'longyuxing', 'xiangqiuxing', 'aolongxia',
           'zhengzhiaijiexie', 'jinxiulongxia', 'shenshuilujiaoshanhu']:
     RARITY[k] = '金'
 for k in ['specialshadow', 'mediumshadowfin']:
-    RARITY[k] = '炫彩'
+    RARITY[k] = '虹'
 
-# 外部覆盖（优先级：user_rarity.json > rarities.json > 内置）
+# 外部上書き（優先度：user_rarity.json > rarities.json > 内蔵）
 try:
     p = data_path('rarities.json')
     if os.path.exists(p):
@@ -121,16 +121,16 @@ try:
 except Exception:
     USER_R = {}
 
-RCOLOR = {'白': '#f1f5f9', '绿': '#4ade80', '紫': '#c084fc', '金': '#fbbf24',
-          '炫彩': '#f472b6', '?': '#4d5563'}
+RCOLOR = {'白': '#f1f5f9', '绿': '#4ade80', '緑': '#4ade80', '紫': '#c084fc',
+          '金': '#fbbf24', '炫彩': '#f472b6', '虹': '#f472b6', '?': '#4d5563'}
 
-# 浅色背景下的稀有度配色（白色必须压深，否则看不见）
-RCOLOR_LIGHT = {'白': '#475569', '绿': '#15803d', '紫': '#7c3aed', '金': '#b45309',
-                '炫彩': '#be185d', '?': '#94a3b8'}
+# ライトテーマ時のレア度配色（白は視認性確保のため暗めに調整）
+RCOLOR_LIGHT = {'白': '#475569', '绿': '#15803d', '緑': '#15803d', '紫': '#7c3aed',
+                '金': '#b45309', '炫彩': '#be185d', '虹': '#be185d', '?': '#94a3b8'}
 
 
 def rcol(rank, theme='dark'):
-    """按主题返回稀有度颜色"""
+    """テーマに応じたレア度カラーを返す"""
     if theme == 'light':
         return RCOLOR_LIGHT.get(rank, '#94a3b8')
     return RCOLOR.get(rank, '#4d5563')
@@ -212,12 +212,12 @@ def pe_sections(h, base):
     return out
 
 
-# ---------- 批量内存读取（性能核心）----------
-_NAME_CACHE = {}          # GameObject 地址 -> (名称指针, 名称字符串)
+# ---------- バッチメモリ読み取り（パフォーマンスの要）----------
+_NAME_CACHE = {}          # GameObject アドレス -> (名前ポインタ, 名前文字列)
 
 
 def _read_block(h, addr, size):
-    """读一块内存，失败返回 None"""
+    """メモリブロックを読み取る（失敗時は None）"""
     if size <= 0 or size > (8 << 20):
         return None
     buf = ctypes.create_string_buffer(size)
@@ -230,7 +230,7 @@ def _read_block(h, addr, size):
 
 
 def batch_name_ptrs(h, addrs, chunk=256 << 10):
-    """批量读取所有 GameObject 的 +0x50 名称指针，返回 {addr: ptr}"""
+    """全 GameObject の +0x50 名前ポインタを一括読み取りして {addr: ptr} を返す"""
     out = {}
     arr = sorted(addrs)
     n = len(arr)
@@ -259,7 +259,7 @@ def batch_name_ptrs(h, addrs, chunk=256 << 10):
 
 
 def batch_names(h, addrs):
-    """返回 {addr: name}，指针没变就复用缓存"""
+    """{addr: name} を返す。ポインタが変わっていなければキャッシュを再利用"""
     ptrs = batch_name_ptrs(h, addrs)
     want = {}
     for a, pt in ptrs.items():
@@ -425,7 +425,7 @@ def parse_cre(name):
     return None
 
 
-# 精确映射（来自图鉴，优先生效）
+# 元データの中国語マッピング（図鑑由来）
 ID2CN = {}
 try:
     _p = data_path('id2cn.json')
@@ -511,6 +511,13 @@ def ja_region(val):
     return JA_TERMS.get('region', {}).get(val, val)
 
 
+def ja_rank(val):
+    """レア度表記を日本語に正規化（绿→緑、炫彩→虹）"""
+    if not val:
+        return ''
+    return JA_TERMS.get('rank', {}).get(val, val)
+
+
 def ja_codex_name(r):
     """図鑑エントリの日本語名を取得（ID → 中国語名補完 → 元の名前）"""
     cid = (r.get('id') or '').lower()
@@ -554,7 +561,7 @@ def display_name(grp, key, raw):
     return f'{label}' + (f'·{gname}' if gname else '')
 
 
-# 类别级 ID（图鉴里是具体物种，这些是通用容器名，直接给常见档）
+# カテゴリ級 ID（図鑑は個別種、こちらは汎用コンテナ名）
 CATEGORY_IDS = {
     'xia': '白', 'shufu': '白', 'luo': '白', 'bei': '白', 'haixing': '白',
     'haidan': '白', 'pangxie': '白', 'jijuxie': '白', 'longxia': '金',
@@ -564,7 +571,7 @@ CATEGORY_IDS = {
     'huangchong': '白', 'woniu': '白', 'tanglang': '紫', 'bihu': '白',
 }
 
-# 类别级中文名
+# カテゴリ級中国語名（互換・検索用）
 CATEGORY_CN = {
     'xia': '虾', 'shufu': '鼠妇', 'luo': '螺', 'bei': '贝', 'haixing': '海星',
     'haidan': '海胆', 'pangxie': '螃蟹', 'jijuxie': '寄居蟹', 'longxia': '龙虾',
@@ -574,27 +581,47 @@ CATEGORY_CN = {
     'huangchong': '蝗虫', 'woniu': '蜗牛', 'tanglang': '螳螂', 'bihu': '壁虎',
 }
 
+# 中国語名 → 日本語名の逆引き（既存の中国語 history.json 互換表示用）
+CN2JA = {}
+for _k, _cn in CATEGORY_CN.items():
+    if _k in JA_CAT:
+        CN2JA[_cn] = JA_CAT[_k]
+for _k, _cn in CN.items():
+    if _k in JA_CAT:
+        CN2JA[_cn] = JA_CAT[_k]
+for _k, _cn in ID2CN.items():
+    if _k in ID2JA:
+        CN2JA[_cn] = ID2JA[_k]
+CN2JA.update(JA_CODEX_CN)
+
+
+def ja_name_from_any(name):
+    """履歴などに保存された中国語名も日本語名に変換して表示"""
+    if not name:
+        return ''
+    return CN2JA.get(name, name)
+
 
 def rarity_of(key):
-    """精确 ID → 中文名 → 类别 → 单向包含 → 兜底"""
+    """完全一致 ID → 日本語名／中国語名 → カテゴリ → 部分一致 → フォールバック"""
     k2 = key.lower()
-    # 1) 完全相等（拼音 ID）
+    # 1) 完全一致（ゲーム ID）
     v = RARITY.get(k2)
     if v:
-        return v
-    # 2) 通过中文名 / 日本語名查（支持 user_rarity.json 用中文名或日本語名做 key）
+        return ja_rank(v)
+    # 2) 日本語名・中国語名で検索（user_rarity.json のキーに対応）
     for nm_lookup in (ID2JA.get(k2), ID2CN.get(k2)):
         if nm_lookup:
             v = RARITY.get(nm_lookup)
             if v:
-                return v
+                return ja_rank(v)
             for k, vv in RARITY.items():
                 if k == nm_lookup:
-                    return vv
-    # 3) 已知类别（不走模糊，避免误伤）
+                    return ja_rank(vv)
+    # 3) 既知カテゴリ（誤判定防止のため曖昧一致しない）
     if k2 in CATEGORY_IDS:
-        return CATEGORY_IDS[k2]
-    # 4) ID 里包含某个已知物种名（如 huangqijinqiangyu 含 jinqiangyu）
+        return ja_rank(CATEGORY_IDS[k2])
+    # 4) ID に既知種名が含まれる場合（例：huangqijinqiangyu に jinqiangyu）
     best = None
     for k, vv in RARITY.items():
         kk = k.lower()
@@ -602,19 +629,19 @@ def rarity_of(key):
             if best is None or len(kk) > len(best[0]):
                 best = (kk, vv)
     if best:
-        return best[1]
-    # 5) 拼音关键词兜底
+        return ja_rank(best[1])
+    # 5) ピンインキーワードによるフォールバック
     KW = [
         (('jinxiu', 'aolong', 'changmao', 'bowenlong'), '金'),
         (('hudie', 'feng', 'tiancan', 'qingting'), '紫'),
     ]
     for kws, rk in KW:
         if any(x in k2 for x in kws):
-            return rk
+            return ja_rank(rk)
     return '白'
 
 
-# ==================== 配置 ====================
+# ==================== 設定 ====================
 CFG_FILE = os.path.join(HERE, 'config.json')
 DEFAULT_CFG = {
     'theme': 'dark',            # dark / light / clear
@@ -622,9 +649,9 @@ DEFAULT_CFG = {
     'show_id': False,
     'only_clone': True,
     'show_area': False,
-    'only_codex': True,      # 只显示图鉴收录的物种
+    'only_codex': True,      # 図鑑収録の生物のみ表示
     'hotkey_enabled': True,
-    'hotkey': {'type': 'key', 'vk': 0x2D, 'mods': 0},   # 默认 Insert
+    'hotkey': {'type': 'key', 'vk': 0x2D, 'mods': 0},   # 初期値 Insert
     'region': 'すべて',
     'tray': True,
     'admin': True,
@@ -659,7 +686,7 @@ def save_cfg():
 load_cfg()
 
 
-# ==================== 主题 ====================
+# ==================== テーマ ====================
 THEMES = {
     'dark': {
         'bg': '#0d0f14', 'card': '#161a22', 'input': '#1c212b', 'line': '#252b36',
@@ -680,16 +707,16 @@ THEMES = {
         'rowbg': '#0e1015', 'title': 'ミグアシスタント',
     },
 }
-# 透明主题用颜色键透明：背景色像素完全透视，文字与卡片保持不透明
+# 透過テーマ用カラーキー（現在はウィンドウ全体アルファを使用）
 TRANS_KEY = '#010203'
 
 
-# ==================== 历史记录 ====================
+# ==================== 履歴 ====================
 HIST_FILE = os.path.join(HERE, 'history.json')
 
 
 class History:
-    """记录每个物种的出现/消失事件"""
+    """各生物の出現／消失イベントを記録"""
 
     def __init__(self, cap=800):
         self.cap = cap
@@ -732,12 +759,12 @@ class History:
         self.dirty = True
 
     def top(self, n=60):
-        """按出现次数排序的物种统计"""
+        """出現回数順の生物統計"""
         items = sorted(self.stats.items(), key=lambda kv: -kv[1].get('seen', 0))
         return items[:n]
 
 
-# ==================== 全局热键 ====================
+# ==================== グローバルホットキー ====================
 WM_HOTKEY = 0x0312
 WM_XBUTTONDOWN = 0x020B
 WH_MOUSE_LL = 14
@@ -746,7 +773,7 @@ XBUTTON2 = 0x0002
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN = 0x1, 0x2, 0x4, 0x8
 PM_REMOVE = 0x0001
 
-# 常用键名 -> 虚拟键码
+# よく使うキー名 -> 仮想キーコード
 VK_NAMES = {
     'Insert': 0x2D, 'Delete': 0x2E, 'Home': 0x24, 'End': 0x23,
     'PageUp': 0x21, 'PageDown': 0x22, 'Pause': 0x13, 'ScrollLock': 0x91,
@@ -804,8 +831,8 @@ def _unregister_hotkey():
 
 
 def register_hotkey(spec, callback):
-    """spec: {'type':'key','vk':45,'mods':0} 或 {'type':'mouse','button':'x1'}
-    键盘热键在独立线程注册，用 GetMessage 接收（主线程的消息会被 tk 吃掉）"""
+    """spec: {'type':'key','vk':45,'mods':0} または {'type':'mouse','button':'x1'}
+    キーボードホットキーは専用スレッドで登録・監視する"""
     _unregister_hotkey()
     if not spec:
         return False
@@ -836,7 +863,7 @@ def register_hotkey(spec, callback):
             _HK['id'] = 1
             msg = MSG()
             while not stop_ev.is_set():
-                # 用 PeekMessage 轮询，避免 GetMessage 阻塞无法退出
+                # PeekMessage でポーリング（GetMessage のブロックによる終了不可を回避）
                 got = u.PeekMessageW(ctypes.byref(msg), None,
                                      WM_HOTKEY, WM_HOTKEY, PM_REMOVE)
                 if got:
@@ -901,12 +928,12 @@ def _start_mouse_hook(btn, callback):
 
 
 def poll_hotkey():
-    """只取 WM_HOTKEY 消息，绝不碰其他消息（否则 tk 事件循环会卡死）"""
+    """WM_HOTKEY メッセージのみ取得（他メッセージを奪わない）"""
     hit = 0
     try:
         u = ctypes.windll.user32
         msg = MSG()
-        # 限定消息范围：只收 WM_HOTKEY
+        # WM_HOTKEY のみ受信
         while u.PeekMessageW(ctypes.byref(msg), None,
                              WM_HOTKEY, WM_HOTKEY, PM_REMOVE):
             if msg.wParam == 1:
@@ -925,7 +952,7 @@ def hotkey_label(spec):
     return VK2NAME.get(vk, 'VK_%d' % vk)
 
 
-# ==================== 窗口工具 ====================
+# ==================== ウィンドウユーティリティ ====================
 def get_hwnd(tk_root):
     try:
         return ctypes.windll.user32.GetParent(tk_root.winfo_id()) or tk_root.winfo_id()
@@ -934,7 +961,7 @@ def get_hwnd(tk_root):
 
 
 def ensure_admin():
-    """默认以管理员启动；非管理员时自提升"""
+    """既定で管理者権限起動。非管理者時は自動昇格を試みる"""
     try:
         if ctypes.windll.shell32.IsUserAnAdmin():
             return True
@@ -960,7 +987,7 @@ def main():
     preview = '--preview' in sys.argv
     selftest = '--selftest' in sys.argv
 
-    # 管理员自提升（默认开启）
+    # 管理者権限への自動昇格（既定オン）
     if CFG.get('admin', True) and not preview and not selftest:
         try:
             is_adm = ctypes.windll.shell32.IsUserAnAdmin()
@@ -968,8 +995,8 @@ def main():
             is_adm = True
         if not is_adm and '--no-elevate' not in sys.argv:
             if ensure_admin():
-                return 0          # 已在新进程里重启
-            # 提升被拒绝 → 以普通权限继续，后面 OpenProcess 会提示
+                return 0          # 新プロセスで再起動済み
+            # 昇格が拒否された場合は通常権限で続行（OpenProcess 時に案内）
 
     pid = find_pid()
     if pid is None and not preview:
@@ -991,7 +1018,7 @@ def main():
     import tkinter as tk
     from tkinter import ttk
 
-    # ttk 深色适配（每次 rebuild 都会重配）
+    # ttk テーマ設定（rebuild ごとに再適用）
     def style_ttk(t):
         st = ttk.Style()
         try:
@@ -1049,7 +1076,7 @@ def main():
         px, py = max(0, root.winfo_screenwidth() - W - 60), 80
     root.geometry(f"{W}x{H}+{px}+{py}")
 
-    # 全局去掉默认边框（Label 默认 bd=2，会画白边）
+    # 既定の枠線をグローバルで無効化
     for _pat in ('*Label.borderWidth', '*Label.highlightThickness',
                  '*Checkbutton.borderWidth', '*Checkbutton.highlightThickness',
                  '*Radiobutton.borderWidth', '*Radiobutton.highlightThickness',
@@ -1062,9 +1089,9 @@ def main():
         except Exception:
             pass
 
-    U = {}                      # 控件引用
-    T = {}                      # 当前主题
-    # ---------- 圆角 ----------
+    U = {}                      # ウィジェット参照
+    T = {}                      # 現在のテーマ
+    # ---------- 角丸 ----------
     def apply_round(radius=14):
         try:
             root.update_idletasks()
@@ -1075,7 +1102,7 @@ def main():
         except Exception:
             pass
 
-    # ---------- 拖动 ----------
+    # ---------- ドラッグ移動 ----------
     def start_move(e):
         root._dx, root._dy = e.x_root - root.winfo_x(), e.y_root - root.winfo_y()
 
@@ -1087,13 +1114,13 @@ def main():
     def on_release(e):
         save_cfg()
 
-    # ---------- 主题 ----------
+    # ---------- テーマ ----------
     def _hex2rgb(h):
         h = h.lstrip('#')
         return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
     def _mix(c1, c2, t):
-        """c1 为基础（黑），c2 为目标，t=0→c1, t=1→c2"""
+        """c1 をベースに c2 へ補間（t=0→c1, t=1→c2）"""
         t = max(0.0, min(1.0, t))
         r1, g1, b1 = _hex2rgb(c1)
         r2, g2, b2 = _hex2rgb(c2)
@@ -1105,7 +1132,7 @@ def main():
         return dict(THEMES.get(CFG.get('theme', 'dark'), THEMES['dark']))
 
     def apply_alpha():
-        """整窗半透明（回到稳定版本，不做颜色键透视）"""
+        """ウィンドウ全体の透過度を適用"""
         try:
             root.attributes('-transparentcolor', '')
         except Exception:
@@ -1118,10 +1145,10 @@ def main():
         except Exception:
             pass
 
-    # ---------- 构建/重建 UI ----------
+    # ---------- UI の構築／再構築 ----------
     def rebuild():
         cur_tab = U.get('tab', 'live')
-        # 停掉旧的刷新循环，避免重复调度
+        # 旧タイマーを停止して重複スケジュールを防止
         if state.get('after'):
             try:
                 root.after_cancel(state['after'])
@@ -1139,14 +1166,14 @@ def main():
         build_ui()
         apply_round()
         show_tab(cur_tab)
-        # 立即用上次数据重绘，避免切换主题时列表空白
+        # テーマ切替時の空表示を防ぐため前回データで即再描画
         if state.get('known') is not None:
             _m = state.get('meta', (0, 0, 0))
             render_list(state['known'], sum(state['known'].values()),
                         _m[0], _m[1], _m[2], state.get('prev_render'))
         state['after'] = root.after(700, tick)
 
-    # ---------- 页签切换 ----------
+    # ---------- タブ切替 ----------
     def show_tab(name):
         U['tab'] = name
         for k, f in U['pages'].items():
@@ -1171,7 +1198,7 @@ def main():
             w.destroy()
         flt = U['hist_filter'].get()
         rows = [ev for ev in HIST.events
-                if flt == 'すべて' or ev.get('rank') == flt]
+                if flt == 'すべて' or ja_rank(ev.get('rank')) == flt]
         total = len(rows)
         per = 16
         off = min(state.get('scroll_hist', 0), max(0, total - per))
@@ -1179,16 +1206,17 @@ def main():
         for ev in rows[off:off + per]:
             row = tk.Frame(box, bg=T['rowbg'])
             row.pack(fill='x')
-            col = rcol(ev.get('rank'), CFG.get('theme', 'dark'))
+            rk = ja_rank(ev.get('rank', ''))
+            col = rcol(rk, CFG.get('theme', 'dark'))
             up_ = ev['act'] == '＋'
             tk.Label(row, text=ev['t'], bg=T['rowbg'], fg=T['dim'],
                      font=('Consolas', 8)).pack(side='left')
             tk.Label(row, text=ev['act'], bg=T['rowbg'],
                      fg=T['ok'] if up_ else T['bad'],
                      font=(UI_FONT, 8, 'bold')).pack(side='left', padx=(6, 4))
-            tk.Label(row, text=ev['name'], bg=T['rowbg'], fg=col,
+            tk.Label(row, text=ja_name_from_any(ev['name']), bg=T['rowbg'], fg=col,
                      font=(UI_FONT, 9), anchor='w').pack(side='left', fill='x', expand=True)
-            tk.Label(row, text=ev.get('rank', ''), bg=T['rowbg'], fg=col,
+            tk.Label(row, text=rk, bg=T['rowbg'], fg=col,
                      font=(UI_FONT, 8, 'bold')).pack(side='right')
             tk.Label(row, text=f"×{ev.get('cnt', 0)}", bg=T['rowbg'], fg=T['muted'],
                      font=('Consolas', 8)).pack(side='right', padx=(0, 6))
@@ -1198,15 +1226,15 @@ def main():
         elif 'hist_pos' in U:
             U['hist_pos'].config(text=f'{off + 1}-{min(off + per, total)} / {total}')
 
-    # ---------- 构建主体 ----------
+    # ---------- メイン UI 構築 ----------
     def build_ui():
-        # 铺满的底层背景（防止 Tk 默认浅灰透出）
+        # 背景フレーム（Tk 既定のグレーが透けるのを防止）
         bgf = tk.Frame(root, bg=T['bg'], bd=0, highlightthickness=0)
         bgf.place(x=0, y=0, relwidth=1, relheight=1)
         bgf.lower()
         U['bgframe'] = bgf
 
-        # 标题栏
+        # タイトルバー
         tbar = tk.Frame(root, bg=T['bg'], height=44)
         tbar.pack(fill='x')
         tbar.pack_propagate(False)
@@ -1217,7 +1245,7 @@ def main():
                        font=(UI_FONT, 11, 'bold'))
         ttl.pack(side='left')
 
-        # ---- 悬停提示 ----
+        # ---- ツールチップ ----
         tip = {'win': None}
 
         def show_tip(widget, text):
@@ -1302,7 +1330,7 @@ def main():
             w.bind('<B1-Motion>', do_move)
             w.bind('<ButtonRelease-1>', on_release)
 
-        # 页签
+        # タブバー
         tabbar = tk.Frame(root, bg=T['bg'])
         tabbar.pack(fill='x', padx=12, pady=(0, 2))
         U['tabbtns'] = {}
@@ -1326,7 +1354,7 @@ def main():
         build_codex(U['pages']['codex'])
         build_cfg(U['pages']['cfg'])
 
-        # 底部
+        # ステータスバー
         tk.Frame(root, bg=T['line'], height=1).pack(fill='x', padx=12)
         stat = tk.Label(root, text='メモリをスキャン中…', bg=T['bg'], fg=T['dim'],
                         font=(UI_FONT, 7), anchor='w')
@@ -1335,7 +1363,7 @@ def main():
 
 
 
-    # ---------- 实时页 ----------
+    # ---------- リアルタイムタブ ----------
     def build_live(p):
         cards = tk.Frame(p, bg=T['bg'])
         cards.pack(fill='x', pady=(2, 8))
@@ -1355,7 +1383,7 @@ def main():
         U['v_live'] = mk_card(cards, '出現中の生物', T['text'])
         U['v_kind'] = mk_card(cards, '種類数', T['accent'])
         U['v_show'] = mk_card(cards, '表示中', T['ok'], last=True)
-        # 点一下切换排序方式
+        # クリックで並び替え順を切替
         _sort_names = ['レア度', '数量', '名前']
         U['sort_lbl'] = tk.Label(cards, text='', bg=T['bg'], fg=T['dim'],
                                  font=(UI_FONT, 7))
@@ -1375,7 +1403,7 @@ def main():
             except Exception:
                 pass
 
-        # 搜索
+        # 検索バー
         sbar = tk.Frame(p, bg=T['input'], height=32, highlightbackground=T['border'],
                         highlightthickness=1)
         sbar.pack(fill='x')
@@ -1391,7 +1419,7 @@ def main():
         tk.Label(sbar, text='ESC', bg=T['input'], fg=T['dim'],
                  font=(UI_FONT, 7)).pack(side='right', padx=8)
 
-        # 筛选
+        # フィルターバー
         fbar = tk.Frame(p, bg=T['bg'])
         fbar.pack(fill='x', pady=(8, 6))
         U['filter'] = {'rank': 'すべて'}
@@ -1415,7 +1443,7 @@ def main():
             U['buttons'].append(mk_rank_btn(fbar, label, val))
         U['buttons'][0][0].config(bg=T['accent_bg'], fg=T['accent'])
 
-        # 区域下拉
+        # エリアドロップダウン
         regions = ['すべて'] + sorted({ja_region(v) for v in ID2AREA.values() if v})
         U['region'] = tk.StringVar(value=ja_region(CFG.get('region', 'すべて')) or 'すべて')
         cb = ttk.Combobox(fbar, textvariable=U['region'], values=regions,
@@ -1424,7 +1452,7 @@ def main():
         cb.bind('<<ComboboxSelected>>', lambda e: (CFG.update(region=U['region'].get()), save_cfg()))
         cb.bind('<MouseWheel>', lambda e: 'break')
 
-        # 列表
+        # リスト本体
         body = tk.Frame(p, bg=T['rowbg'])
         body.pack(fill='both', expand=True, pady=(0, 2))
         U['live_body'] = body
@@ -1447,7 +1475,7 @@ def main():
                 _w.bind('<Button-1>', lambda e, i=idx: show_detail(i))
             U['ROWS'].append((r, bar, rar, nm, num))
 
-    # ---------- 历史页 ----------
+    # ---------- 履歴タブ ----------
     def build_hist(p):
         top = tk.Frame(p, bg=T['bg'])
         top.pack(fill='x', pady=(2, 6))
@@ -1475,8 +1503,8 @@ def main():
                 with open(fn, 'w', encoding='utf-8-sig') as f:
                     f.write('時刻,アクション,名前,レア度,数量\n')
                     for ev in HIST.events:
-                        f.write(f"{ev['t']},{ev['act']},{ev['name']},"
-                                f"{ev.get('rank','')},{ev.get('cnt',0)}\n")
+                        f.write(f"{ev['t']},{ev['act']},{ja_name_from_any(ev['name'])},"
+                                f"{ja_rank(ev.get('rank',''))},{ev.get('cnt',0)}\n")
             except Exception:
                 pass
         ex = tk.Label(top, text='CSV出力', bg=T['card'], fg=T['muted'],
@@ -1488,11 +1516,11 @@ def main():
         U['hist_box'] = tk.Frame(p, bg=T['rowbg'])
         U['hist_box'].pack(fill='both', expand=True)
 
-    # ---------- 图鉴页 ----------
+    # ---------- 図鑑タブ ----------
     _ICON_CACHE = {}
 
     def _icon_photo(key, size=84):
-        """加载并缓存图标"""
+        """アイコンを読み込んでキャッシュ"""
         tag = (key, size)
         if tag in _ICON_CACHE:
             return _ICON_CACHE[tag]
@@ -1515,7 +1543,7 @@ def main():
             return None
 
     def build_codex(p):
-        # ── 搜索栏 ──
+        # ── 検索バー ──
         sbar = tk.Frame(p, bg=T['input'], height=32,
                         highlightbackground=T['border'], highlightthickness=1)
         sbar.pack(fill='x', pady=(2, 6))
@@ -1530,7 +1558,7 @@ def main():
         ent.bind('<KeyRelease>', lambda e: refresh_codex())
         ent.bind('<Escape>', lambda e: (U['codex_search'].set(''), refresh_codex()))
 
-        # ── 分组 ──
+        # ── グループ選択 ──
         top = tk.Frame(p, bg=T['bg'])
         top.pack(fill='x', pady=(0, 4))
 
@@ -1546,13 +1574,13 @@ def main():
                           width=22, state='readonly', font=(UI_FONT, 8))
         cb.pack(side='left')
         cb.bind('<<ComboboxSelected>>', lambda e: refresh_codex())
-        cb.bind('<MouseWheel>', lambda e: 'break')   # 防止滚轮误改选项
+        cb.bind('<MouseWheel>', lambda e: 'break')   # ホイールによる誤変更を防止
 
         U['codex_pos'] = tk.Label(top, text='', bg=T['bg'], fg=T['dim'],
                                   font=('Consolas', 7))
         U['codex_pos'].pack(side='right')
 
-        # ── 4 个属性筛选（每个带小标题）──
+        # ── 4 つの属性フィルター ──
         frow = tk.Frame(p, bg=T['bg'])
         frow.pack(fill='x', pady=(0, 6))
 
@@ -1573,10 +1601,10 @@ def main():
                               width=6, state='readonly', font=(UI_FONT, 7))
             bx.pack(fill='x')
             bx.bind('<<ComboboxSelected>>', lambda e: refresh_codex())
-            bx.bind('<MouseWheel>', lambda e: 'break')   # 防止滚轮误改选项
+            bx.bind('<MouseWheel>', lambda e: 'break')   # ホイールによる誤変更を防止
             U['codex_filters'][key] = var
 
-        # ── Canvas 连续滚动 ──
+        # ── Canvas 連続スクロール ──
         wrap = tk.Frame(p, bg=T['bg'])
         wrap.pack(fill='both', expand=True)
         canv = tk.Canvas(wrap, bg=T['bg'], highlightthickness=0, bd=0,
@@ -1650,7 +1678,7 @@ def main():
 
         state['codex_view'] = items
         total = len(items)
-        # 一次最多渲染 72 个（24 行），避免 313 全建导致卡顿
+        # 一度に最大 72 件（24 行）を描画し、UI の重さを防止
         LIMIT = 72
         render_items = items[:LIMIT]
         truncated = total > LIMIT
@@ -1717,7 +1745,7 @@ def main():
             canv.yview_moveto(0)
 
     def show_codex_detail(r):
-        """详情：左边大图，右边名字 + 出没信息"""
+        """詳細ポップアップ：左にアイコン、右に名前と出現情報"""
         prev_w = state.get('codex_win')
         if prev_w is not None:
             try:
@@ -1742,7 +1770,7 @@ def main():
         body = tk.Frame(box, bg=T['card'])
         body.pack(padx=18, pady=(18, 8))
 
-        # 左：大图
+        # 左：アイコン
         left = tk.Frame(body, bg=T['input'], width=136, height=136,
                         highlightbackground=T['border'], highlightthickness=1)
         left.pack(side='left', anchor='n')
@@ -1756,17 +1784,18 @@ def main():
             tk.Label(left, text='?', bg=T['input'], fg=T['dim'],
                      font=('Consolas', 24, 'bold')).pack(fill='both', expand=True)
 
-        # 右：信息
+        # 右：詳細情報
         right = tk.Frame(body, bg=T['card'])
         right.pack(side='left', fill='both', expand=True, padx=(14, 0))
 
-        col = rcol(r['rank'], CFG.get('theme', 'dark'))
+        rk = ja_rank(r['rank'])
+        col = rcol(rk, CFG.get('theme', 'dark'))
         ja_nm = ja_codex_name(r)
         hrow = tk.Frame(right, bg=T['card'])
         hrow.pack(fill='x')
         tk.Label(hrow, text=ja_nm, bg=T['card'], fg=T['text'],
                  font=(UI_FONT, 13, 'bold')).pack(side='left')
-        tk.Label(hrow, text=f'  {r["rank"]}  ', bg=T['card'], fg=col,
+        tk.Label(hrow, text=f'  {rk}  ', bg=T['card'], fg=col,
                  font=(UI_FONT, 10, 'bold')).pack(side='left', padx=(8, 0))
 
         tk.Frame(right, bg=T['line'], height=1).pack(fill='x', pady=(9, 9))
@@ -1794,7 +1823,7 @@ def main():
         tk.Label(right, text=sub, bg=T['card'], fg=T['dim'],
                  font=(UI_FONT, 8), anchor='w').pack(fill='x', pady=(8, 0))
 
-        # 手动标记
+        # 手動マーク切替
         _found = (ja_nm in HIST.stats) or (r['name'] in HIST.stats)
         mark = tk.Label(box, text='発見済みを解除' if _found else '発見済みにする',
                         bg=T['input'], fg=T['muted'],
@@ -1812,7 +1841,7 @@ def main():
                 HIST.stats[ja_nm] = {'first': ts, 'last': ts, 'peak': 1,
                                      'rank': r['rank'], 'seen': 1}
             HIST.save()
-            # 只更新该格子的边框色，不重建整个图鉴
+            # 該当カードの枠色のみ更新（図鑑全体は再構築しない）
             _cell = state.get('codex_cell_of', {}).get(ja_nm)
             if _cell is not None:
                 try:
@@ -1857,7 +1886,7 @@ def main():
         w.after(20000, close)
 
 
-    # ---------- 设置页 ----------
+    # ---------- 設定タブ ----------
     def build_cfg(p):
         canv = tk.Canvas(p, bg=T['bg'], highlightthickness=0)
         canv.pack(fill='both', expand=True)
@@ -1873,7 +1902,7 @@ def main():
                      font=(UI_FONT, 9, 'bold')).pack(anchor='w', pady=(10, 3))
 
         def chk(text, key, callback=None):
-            """点亮式开关：选中 = 实心点 + 高亮底"""
+            """トグル式スイッチ（オン＝●＋ハイライト背景）"""
             var = tk.BooleanVar(value=bool(CFG.get(key, False)))
             c = tk.Label(inner, bg=T['card'], fg=T['muted'],
                          font=(UI_FONT, 8), padx=9, pady=4,
@@ -1899,7 +1928,7 @@ def main():
             render()
             return var
 
-        # 外观（点选式：点哪个哪个亮）
+        # 外観テーマ選択
         section('外観')
         row = tk.Frame(inner, bg=T['bg'])
         row.pack(anchor='w', pady=2)
@@ -1946,14 +1975,14 @@ def main():
         sl.set(int(CFG.get('alpha', .96) * 100))
         sl.pack(side='left', fill='x', expand=True, padx=6)
 
-        # 显示
+        # 表示オプション
         section('表示')
         chk('インスタンスのみ（実行時オブジェクトのみ集計・高精度）', 'only_clone')
         chk('IDを表示', 'show_id')
         chk('エリアを表示', 'show_area')
         chk('図鑑収録の生物のみ表示（不明を除外）', 'only_codex')
 
-        # 热键
+        # ホットキー設定
         section('グローバルホットキー')
         hk_row = tk.Frame(inner, bg=T['bg'])
         hk_row.pack(fill='x', pady=(2, 2))
@@ -2015,18 +2044,18 @@ def main():
                 if _t.time() > deadline:
                     finish(None)
                     return
-                # Esc 取消
+                # Esc でキャンセル
                 if user32.GetAsyncKeyState(0x1B) & 0x8000:
                     finish(None)
                     return
-                # 鼠标侧键
+                # マウスサイドボタン
                 if user32.GetAsyncKeyState(0x05) & 0x8000:
                     finish({'type': 'mouse', 'button': 'x1'})
                     return
                 if user32.GetAsyncKeyState(0x06) & 0x8000:
                     finish({'type': 'mouse', 'button': 'x2'})
                     return
-                # 键盘
+                # キーボード入力
                 for vk in range(0x08, 0xFF):
                     if vk in (0x1B, 0x0D):
                         continue
@@ -2049,7 +2078,7 @@ def main():
 
         chk('グローバルホットキーを有効化（表示／非表示）', 'hotkey_enabled')
 
-        # 窗口
+        # ウィンドウ設定
         section('ウィンドウ')
         sz_row = tk.Frame(inner, bg=T['bg'])
         sz_row.pack(fill='x', pady=(3, 2))
@@ -2098,7 +2127,7 @@ def main():
         tk.Label(inner, text=f'データ レア度{len(RARITY)} · 日本語名{len(ID2JA)} · 中国語名{len(ID2CN)} · エリア{len(ID2AREA)}',
                  bg=T['bg'], fg=T['dim'], font=(UI_FONT, 7)).pack(anchor='w', pady=(10, 0))
 
-    # ---------- 托盘 ----------
+    # ---------- トレイアイコン ----------
     TRAY = {'icon': None}
 
     def to_tray():
@@ -2107,7 +2136,7 @@ def main():
             return
         start_tray()
         if TRAY.get('icon') is None:
-            # 托盘不可用（权限受限）→ 直接隐藏，用热键或任务栏恢复
+            # トレイが使えない場合は直接非表示にし、ホットキー等で復帰
             _vis['shown'] = False
             CFG['pos'] = [root.winfo_x(), root.winfo_y()]
             save_cfg()
@@ -2186,9 +2215,9 @@ def main():
     state.update({'codex_scroll': 0, 'scroll_live': 0, 'scroll_hist': 0})
     show_tab(_start_tab if _start_tab in ('live', 'hist', 'codex', 'cfg') else 'live')
 
-    # ---------- 鼠标滚轮 ----------
+    # ---------- マウスホイール ----------
     def _over(widget, xr, yr):
-        """判断屏幕坐标是否落在控件上"""
+        """画面座標がウィジェット上にあるか判定"""
         try:
             x0, y0 = widget.winfo_rootx(), widget.winfo_rooty()
             return (x0 <= xr <= x0 + widget.winfo_width()
@@ -2208,11 +2237,11 @@ def main():
         elif tab == 'hist':
             state['scroll_hist'] = max(0, state.get('scroll_hist', 0) + d)
             refresh_hist()
-        # codex 页由画布及格子自身的绑定处理，不走全局
+        # 図鑑タブはキャンバスとカード自身のバインドで処理
 
     root.bind_all('<MouseWheel>', on_wheel)
 
-    # ---------- 全局热键 ----------
+    # ---------- グローバルホットキー ----------
     _vis = {'shown': True}
 
     def toggle_window():
@@ -2232,7 +2261,7 @@ def main():
             pass
 
     def _hk_cb():
-        # 子线程回调 → 转主线程操作 tk
+        # サブスレッドからメインスレッドへ UI 操作を委譲
         try:
             root.after(0, toggle_window)
         except Exception:
@@ -2261,7 +2290,7 @@ def main():
     ]
 
     def scan_current():
-        """返回 (cur, total, clones, protos, parts)"""
+        """(cur, total, clones, protos, parts) を返す"""
         oc = bool(CFG.get('only_clone', True))
         if preview:
             cur = collections.Counter()
@@ -2310,7 +2339,7 @@ def main():
         return cur, total, clones, protos, parts
 
     def show_detail(idx):
-        """点击列表行 → 弹出该生物详情"""
+        """リスト行クリックで詳細ポップアップを表示"""
         shown = state.get('shown') or []
         if idx >= len(shown):
             return
@@ -2376,7 +2405,7 @@ def main():
 
         w.update_idletasks()
         ww, wh = w.winfo_width(), w.winfo_height()
-        # 定位在列表右侧，超出屏幕则往左
+        # リスト右側に配置し、画面外に出る場合は左側へ
         x = root.winfo_rootx() + root.winfo_width() + 8
         y = root.winfo_rooty() + 150 + idx * 25
         if x + ww > w.winfo_screenwidth():
@@ -2405,8 +2434,8 @@ def main():
     def render_list(cur, total, clones, protos, parts, prev):
         if 'v_live' not in U:
             return
-        rank = {'金': 0, '紫': 1, '白': 2, '?': 3}
-        # 按中文名合并（不同物种同名时合并计数，取最高稀有度）
+        rank = {'虹': 0, '金': 1, '紫': 2, '緑': 3, '白': 4, '?': 5}
+        # 表示名ごとに集計（同名時は合算し、最高レア度を採用）
         merged = {}
         merged_key = {}
         for (g, k), cnt in cur.items():
@@ -2420,7 +2449,7 @@ def main():
             else:
                 merged[nm] = [cnt, rar]
                 merged_key[nm] = k
-        # 应用搜索 + 稀有度 + 区域筛选（日本語・ひらがな/カタカナ・中国語・ゲームID対応）
+        # 検索・レア度・エリア絞り込み（日本語・ひらがな/カタカナ・中国語・ゲームID対応）
         q = U['search'].get().strip().lower()
         nq = norm_ja(q)
         fr = U['filter']['rank']
@@ -2448,11 +2477,11 @@ def main():
                 continue
             shown.append((nm, cnt, rar))
         _mode = state.get('sort_mode', 0)
-        if _mode == 1:      # 数量
+        if _mode == 1:      # 数量順
             shown.sort(key=lambda x: -x[1])
-        elif _mode == 2:    # 名称
+        elif _mode == 2:    # 名前順
             shown.sort(key=lambda x: x[0])
-        else:               # 稀有度
+        else:               # レア度順
             shown.sort(key=lambda x: (rank.get(x[2], 9), -x[1]))
         state['shown'] = shown
         state['merged_key'] = merged_key
@@ -2460,8 +2489,7 @@ def main():
         U['v_kind'].config(text=str(len(cur)))
         U['v_show'].config(text=str(len(shown)))
 
-        # 滚动窗口
-        # 按可视高度算每页行数
+        # スクロールウィンドウ（表示高さに応じて 1 ページの行数を算出）
         per = len(U['ROWS'])
         try:
             _bh = U['live_body'].winfo_height()
@@ -2479,7 +2507,7 @@ def main():
         U['stat'].config(text=f'インスタンス {clones}   プレハブ {protos}   パーツ {parts}'
                               f'{pos}   {time.strftime("%H:%M:%S")}')
 
-        # 增量更新预建行（不销毁控件 → 无闪烁）
+        # 事前生成した行を差分更新（ウィジェット再生成によるちらつきを防止）
         for i, (r, bar, rar_l, nm_l, num_l) in enumerate(U['ROWS']):
             if i < min(per, len(view)):
                 nm, cnt, rar = view[i]
@@ -2537,7 +2565,7 @@ def main():
 
             prev = state['known']
             if prev is None:
-                # 首次扫描：把当前所有生物记为「发现」
+                # 初回スキャン：現在出現中の生物を「発見」として記録
                 now = time.strftime('%H:%M:%S')
                 for key, n in cur.items():
                     g, k = key
@@ -2598,13 +2626,13 @@ def main():
             print('リスト:')
             print('\n'.join(rows[:8]) if rows else '  (空)')
 
-            # 页签
+            # タブ切替テスト
             for tb in ('hist', 'codex', 'cfg', 'live'):
                 show_tab(tb)
                 root.update()
             print('タブ切替 OK')
 
-            # 图鉴页检查
+            # 図鑑タブ検証
             show_tab('codex')
             root.update()
             grp = U['codex_group'].get() if 'codex_group' in U else '?'
@@ -2631,7 +2659,7 @@ def main():
             show_tab('live')
             root.update()
 
-            # 主题
+            # テーマ切替テスト
             for th in ('light', 'clear', 'dark'):
                 CFG['theme'] = th
                 rebuild()

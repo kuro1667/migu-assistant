@@ -32,7 +32,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='米谷助手',
+    name='ミグアシスタント',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -54,6 +54,6 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='米谷助手',
+    name='ミグアシスタント',
 )
 

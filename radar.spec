@@ -6,6 +6,8 @@ a = Analysis(
     datas=[
         ('rarities.json', '.'),
         ('id2cn.json', '.'),
+        ('id2ja.json', '.'),
+        ('ja_terms.json', '.'),
         ('id2area.json', '.'),
         ('user_rarity.json', '.'),
         ('codex.json', '.'),

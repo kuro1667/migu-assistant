@@ -1,0 +1,81 @@
+# ミグアシスタント（日本語版）Windows ビルド
+#
+# - main への push / Pull Request / 手動実行：exe をビルドしてアーティファクトとして保存
+# - v* タグの push（例: v1.1.0-ja）：上記に加えて GitHub Release を作成し zip を添付
+name: ビルド
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Windows ビルド
+    runs-on: windows-latest
+
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+
+      - name: Python をセットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: 依存パッケージをインストール
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: 構文・データファイルを検証
+        shell: python
+        run: |
+          import json, py_compile
+          py_compile.compile('radar.py', doraise=True)
+          for f in ('id2ja.json', 'ja_terms.json', 'id2cn.json', 'id2area.json',
+                    'rarities.json', 'codex.json', 'user_rarity.json', 'icons/index.json'):
+              json.load(open(f, encoding='utf-8'))
+          ja = json.load(open('id2ja.json', encoding='utf-8'))
+          cn = json.load(open('id2cn.json', encoding='utf-8'))
+          missing = sorted(set(cn) - set(ja))
+          if missing:
+              raise SystemExit(f'id2ja.json に未翻訳の ID があります: {missing}')
+          print(f'OK: 日本語名 {len(ja)} 件 / 中国語名 {len(cn)} 件')
+
+      - name: PyInstaller でビルド
+        run: pyinstaller --noconfirm --clean radar.spec
+
+      - name: zip にまとめる
+        id: pack
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem dist -Directory | Select-Object -First 1
+          if (-not $dir) { throw 'dist フォルダにビルド成果物がありません' }
+          $ver = if ('${{ github.ref_type }}' -eq 'tag') { '${{ github.ref_name }}' } else { ('${{ github.sha }}').Substring(0, 7) }
+          $zip = "migu-assistant-ja-$ver-windows.zip"
+          Compress-Archive -Path $dir.FullName -DestinationPath $zip -Force
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+          Get-Item $zip | Format-List Name, Length
+
+      - name: アーティファクトをアップロード
+        uses: actions/upload-artifact@v4
+        with:
+          name: migu-assistant-ja-windows
+          path: ${{ steps.pack.outputs.zip }}
+          if-no-files-found: error
+
+      - name: リリースを作成（タグ push 時のみ）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.pack.outputs.zip }}
+          generate_release_notes: true

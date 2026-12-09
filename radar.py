@@ -318,7 +318,7 @@ def batch_names(h, addrs):
 def find_pid(hint='PetitPlanet'):
     import subprocess
     out = subprocess.run(['tasklist', '/FO', 'CSV', '/NH'], capture_output=True,
-                         text=True, encoding='gbk', errors='replace').stdout
+                         text=True, encoding='mbcs', errors='replace').stdout
     for line in out.splitlines():
         p = [x.strip('"') for x in line.split('","')]
         if p and p[0].lower().startswith(hint.lower()):

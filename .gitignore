@@ -1,24 +1,29 @@
-# 白名单策略：只保留运行所需的核心文件
+# ホワイトリスト方式：実行に必要な主要ファイルのみ管理
 /*
 
-# 主程序
+# メインプログラム
 !/radar.py
 !/radar.bat
 !/radar_noelevate.bat
 !/radar_preview.bat
 !/radar.spec
+!/requirements.txt
 
-# 文档
+# GitHub Actions
+!/.github/
+!/.github/**
+
+# ドキュメント
 !/README.md
-!/README_雷达交接.md
+!/README_レーダー引き継ぎ.md
 !/.gitignore
 !/LICENSE
 
-# 图标
+# アイコン
 !/app.png
 !/app.ico
 
-# 数据文件
+# データファイル
 !/rarities.json
 !/id2cn.json
 !/id2ja.json
@@ -27,9 +32,9 @@
 !/user_rarity.json
 !/codex.json
 
-# 图鉴图标目录
+# 図鑑アイコンフォルダ
 !/icons/
 !/icons/**
 
-# 排除 icons 里的临时文件
+# icons 内の一時ファイルを除外
 icons/*.tmp
